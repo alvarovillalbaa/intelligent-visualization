@@ -8,7 +8,6 @@ import type { DeckSource } from "@/lib/types"
 import type { VisualizationDocument, VisualizationKind } from "@/packages/domain/entities"
 
 const STORAGE_KEY = "iv:guest-draft:v2"
-const FOUR_HOURS_MS = 1000 * 60 * 60 * 4
 
 export interface GeneratedDraft {
   kind: VisualizationKind
@@ -33,15 +32,12 @@ export interface StoredGuestDraft {
   draft: GeneratedDraft | null
   batch?: GenerationBatch | null
   savedAt: number
-  expiresAt: number
+  // A numeric deadline belongs to a temporary draft written by the previous app.
+  expiresAt: number | null
 }
 
 // Read-time recovery state is not part of the persisted v2 payload.
 export type LoadedGuestDraft = StoredGuestDraft & { recoveryRequired?: boolean }
-
-export function guestDraftExpiryMs() {
-  return FOUR_HOURS_MS
-}
 
 export function loadGuestDraft(): LoadedGuestDraft | null {
   try {
@@ -51,8 +47,8 @@ export function loadGuestDraft(): LoadedGuestDraft | null {
     }
 
     const parsed = JSON.parse(raw) as StoredGuestDraft
-    if (parsed.version !== 2 || !Number.isSafeInteger(parsed.savedAt) || parsed.savedAt < 0 || !Number.isSafeInteger(parsed.expiresAt) || parsed.expiresAt < 0) return null
-    if (parsed.expiresAt < Date.now()) {
+    if (parsed.version !== 2 || !Number.isSafeInteger(parsed.savedAt) || parsed.savedAt < 0 || (parsed.expiresAt !== null && (!Number.isSafeInteger(parsed.expiresAt) || parsed.expiresAt < 0))) return null
+    if (parsed.expiresAt !== null && parsed.expiresAt <= Date.now()) {
       window.localStorage.removeItem(STORAGE_KEY)
       return null
     }
@@ -116,7 +112,7 @@ function persistGuestDraft(snapshot: Omit<StoredGuestDraft, "version" | "savedAt
     draft: duplicatedDraft ? null : draft,
     ...(snapshot.batch !== undefined ? { batch } : {}),
     savedAt: now,
-    expiresAt: now + FOUR_HOURS_MS,
+    expiresAt: null,
   }
 
   try {
