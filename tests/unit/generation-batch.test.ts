@@ -134,6 +134,21 @@ function legacySnapshot(generated: GeneratedDraft | null = null): StoredGuestDra
 }
 
 describe("guest batch persistence", () => {
+  it("keeps local drafts across days and honors legacy deadlines", () => {
+    let raw: string | null = null
+    withStorage({ getItem: () => raw, setItem: (_key, value) => { raw = value }, removeItem: () => { raw = null } }, () => {
+      const input = { rawText: "Keep locally", files: [] }
+      expect(storeGuestDraft({ input, selectedKind: "slides", draft: null }).stored).toBe(true)
+      const saved = JSON.parse(raw!) as StoredGuestDraft
+      expect(saved.expiresAt).toBeNull()
+      raw = JSON.stringify({ ...saved, savedAt: Date.now() - 7 * 86400000 })
+      expect(loadGuestDraft()?.input.rawText).toBe(input.rawText)
+      raw = JSON.stringify({ ...saved, expiresAt: 1 })
+      expect(loadGuestDraft()).toBeNull()
+      expect(raw).toBeNull()
+    })
+  })
+
   it("restores a legacy single draft as one completed result without pretending its example was a new AI request", () => {
     const example = { ...draft("course"), provider: "fallback", modelName: "heuristic" }
     const previous = legacySnapshot(example)
