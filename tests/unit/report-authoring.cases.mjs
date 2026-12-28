@@ -284,11 +284,11 @@ export function registerReportAuthoringChecks(test) {
       assert.throws(() => apply(value, edited, expected), /no longer available/);
     }
   });
-  test('guest report edits round-trip through existing store and retain all format siblings and four-hour retention', () => storage(({ values }) => {
+  test('guest report edits round-trip through existing store and retain all format siblings and persistent browser storage', () => storage(({ values }) => {
     const value = batch(), edited = clone(target(value).draft.document); edited.title = 'Stored report edit';
     const next = apply(value, edited); assert.equal(storeGuestDraft(snapshot(next)).stored, true);
     const raw = JSON.parse(values.get('iv:guest-draft:v2')), restored = loadGuestDraft();
-    assert.equal(raw.expiresAt - raw.savedAt, 4 * 60 * 60 * 1000); assert.equal(target(restored.batch).draft.document.title, 'Stored report edit');
+    assert.equal(raw.expiresAt, null); assert.equal(target(restored.batch).draft.document.title, 'Stored report edit');
     assert.deepEqual(plain(restored.batch.results.map((entry) => entry.kind)), ['slides', 'course', 'report']);
   }));
   test('guest quota failure keeps exact prior storage bytes and the applied in-memory report/siblings', () => storage(({ values, failWrites }) => {

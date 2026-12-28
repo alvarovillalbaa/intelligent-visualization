@@ -12,24 +12,23 @@ The platform supports exactly three primary visualization types:
 - Slide decks
 - Reports
 
-Every visualization is designed to publish as a standalone, responsive HTML artifact. The existing slide-deck product is being migrated in place; legacy slide routes and Convex data remain part of the compatibility path.
+## Run the browser edition
 
-## Current Status
+Use `npm ci` and `npm run dev`, then open `http://localhost:3000`. There is no signup, database setup or demo login. The [browser edition decision](docs/browser-edition.md) covers data retention, compatibility and release checks.
 
-Implemented in the current migration slice:
+The editor keeps one working batch in this browser's localStorage when available. Starting a new batch replaces the previous results. Start over clears the working draft. Download standalone HTML before clearing site data or working on another device. Applied edits are saved locally. If browser storage is blocked or full, keep the tab open and export your work.
 
-- Canonical visualization document model for courses, slides, and reports.
-- Durable zero-hosted local provider using SQLite under `.data/`.
-- Local filesystem storage under `.data/storage`.
-- Provider-neutral persistence and storage contracts.
-- Standalone HTML artifact compiler with manifests and hashes.
-- Local setup, doctor, reset, export, verify, and import scripts.
-- First Vitest suites for domain, artifact, storage, and local provider behavior.
-- [Course authoring](docs/course-authoring.md) for generated browser drafts, with typed content/practice fields, isolated preview and guarded Apply.
-- [Report authoring](docs/report-authoring.md) for responsive browser-draft layouts, typed blocks, locks and local undo/redo.
-- [Report CSV import](docs/report-csv-import.md) reviews local text cells before adding a table and an original-data fingerprint to the draft.
-- [Report HTML export](docs/report-export.md) for a standalone copy of a committed Report draft.
-- [Course HTML export](docs/course-export.md) preserves the committed learner content in a standalone Course copy.
+File extraction, URL analysis, AI generation and HTML compilation still use request-scoped server processing. Configured AI and URL providers may receive the corresponding inputs. Keep provider keys server-side. The app does not give a guarantee of offline processing.
+
+## What you can edit
+
+- [Courses](docs/course-authoring.md) support content, practice and previews. [Download a Course](docs/course-export.md) as standalone HTML.
+- Slides support text edits, isolated preview and HTML download. Generated slides retain their original ordering and theme. Checkpoints, hosted links, remote reviews, team management, analytics and lead collection belonged to the old workspace.
+- [Reports](docs/report-authoring.md) support typed blocks, responsive layouts, [CSV import](docs/report-csv-import.md) and [HTML export](docs/report-export.md).
+
+## Development
+
+Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Earlier local-provider tools, provider contracts and CI remain available for historical data and compatibility testing. They are separate from the editor's runtime. The dated checks below refer to the earlier implementation.
 
 The [Report CSV checks](docs/results/2026/11-04/report-csv-import-checks.md)
 passed all 176 focused cases on 4 November 2026. The separate
@@ -44,96 +43,6 @@ local compilation, browser download, reopened learner interactions and 503 retry
 Generation uses authored responses. Three first-run passes were retained; the
 desktop completion passed after correcting a documented Next development-font
 boundary. Both failures remain preserved; no single four-pass run is claimed.
-
-Still in progress:
-
-- Full replacement of deck-facing UI/routes with visualization terminology.
-- Convex provider-contract adapter and in-place Convex deck migration.
-- Supabase provider.
-- Cloudflare Worker + D1 provider.
-- Report browser/download/print acceptance and hosted saving/publication.
-- Hosted Course saving/publication and learner analytics; browser draft authoring is implemented.
-- AI SDK structured-output migration.
-- Eve, Workflows, Sandbox QA, and Queues.
-
-See [docs/limitations.md](docs/limitations.md).
-
-## Local Setup
-
-Local mode does not require hosted services.
-
-```bash
-npm install
-npm run setup:local
-npm run doctor
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-Seeded demo credentials:
-
-- Email: `morgan@northstarlabs.com`
-- Password: `demo1234`
-
-## Provider Selection
-
-```bash
-PERSISTENCE_PROVIDER=local
-STORAGE_PROVIDER=auto
-AUTH_PROVIDER=portable
-REALTIME_PROVIDER=auto
-```
-
-Allowed persistence providers:
-
-- `local`
-- `convex`
-- `supabase`
-- `cloudflare`
-
-Only the local provider is executable in this migration slice. Other provider boundaries exist but fail closed until their adapters and contract tests are implemented.
-
-## Commands
-
-```bash
-npm run dev
-npm run build
-npm run lint
-npm run typecheck
-npm test
-
-npm run setup:local
-npm run doctor
-npm run db:local:reset
-
-npm run data:export -- --provider local --output .data/exports/export-001
-npm run data:verify -- --input .data/exports/export-001
-npm run data:import -- --provider local --input .data/exports/export-001
-```
-
-## Architecture
-
-- `packages/domain/`: canonical visualization entities, schemas, migrations, IDs, serialization, and starter documents.
-- `packages/backend-contracts/`: provider-neutral persistence contract and atomic domain commands.
-- `packages/provider-local/`: SQLite provider implementation.
-- `packages/storage/`: provider-neutral storage contract and local storage adapter.
-- `lib/artifacts/`: deterministic standalone HTML compiler.
-- `lib/persistence/` and `lib/storage/`: lazy provider factories.
-- `workers/persistence/`: Cloudflare Worker gateway skeleton for future D1 support.
-- `convex/`: legacy Convex backend that will be migrated behind `packages/provider-convex`.
-
-## Documentation
-
-- [Source intake](docs/source-intake.md)
-- [Architecture and provider status](docs/provider-architecture.md)
-- [Provider contract](docs/provider-contract.md)
-- [Local development](docs/local-development.md)
-- [Storage](docs/storage.md)
-- [Artifact runtime](docs/artifact-runtime.md)
-- [Report rendering](docs/report-rendering.md)
-- [Reference sources](docs/reference-sources.md)
-- [Implementation plan](docs/implementation-plan.md)
 
 ## License
 

@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { SlideTextEditor } from "@/components/visualizations/slide-text-editor"
 import { Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { visualizationKindLabel } from "@/components/visualizations/options"
@@ -14,7 +14,7 @@ export function isExampleDraft(draft: GeneratedDraft) {
 export function GenerationResults({
   batch,
   busy,
-  workspaceSlug,
+  onApplySlides,
   onPreview,
   onEditCourse,
   onEditReport,
@@ -23,7 +23,7 @@ export function GenerationResults({
 }: {
   batch: GenerationBatch
   busy: boolean
-  workspaceSlug?: string
+  onApplySlides: (id: string, previous: GeneratedDraft, next: GeneratedDraft) => void
   onPreview: (id: string) => void
   onEditCourse: (id: string) => void
   onEditReport: (id: string) => void
@@ -45,7 +45,7 @@ export function GenerationResults({
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
         Generation used the source and style captured when this batch started. Course and Report edits update their own draft; retrying a failed format keeps the other drafts.
-        {workspaceSlug ? " Slides save to this workspace. Course and Report drafts remain in this tab until workspace saving is available." : " Drafts are kept in this browser for up to four hours when storage is available. Creating an account does not automatically save them to a workspace."}
+        {" "}Drafts stay in this browser when space is available. Clearing site data removes them.
       </p>
       <ol className="grid min-w-0 gap-3">
         {batch.results.map((result) => {
@@ -56,7 +56,7 @@ export function GenerationResults({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">{visualizationKindLabel(result.kind)}</h3>
                 <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                  {result.status === "running" || result.saveStatus === "saving" ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+                  {result.status === "running" ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
                   {example ? "Previous example · not AI generated" : result.status === "completed" ? result.kind === "course" ? "Course draft ready" : result.kind === "report" ? "Report draft ready" : "AI draft ready" : result.status === "queued" ? "Waiting" : result.status === "running" ? "Generating" : result.status === "interrupted" ? "Interrupted · retry when ready" : "Generation failed"}
                 </span>
               </div>
@@ -68,10 +68,6 @@ export function GenerationResults({
                 </div>
               ) : null}
               {result.error ? <p className="break-words text-sm text-destructive">{result.error}</p> : null}
-              {result.saveStatus === "saving" ? <p className="text-xs text-muted-foreground">Saving to the workspace…</p> : null}
-              {result.saveStatus === "saved" && result.savedDeckId ? <p className="text-xs text-muted-foreground">Saved to the workspace.</p> : null}
-              {result.saveStatus === "uncertain" ? <p className="text-xs text-muted-foreground">Saving could not be confirmed. Check the workspace before creating another copy.</p> : null}
-              {result.saveStatus === "failed" ? <p className="text-xs text-muted-foreground">The AI draft is still available here; workspace saving did not complete.</p> : null}
               <div className="flex flex-wrap gap-2">
                 {result.draft ? <Button type="button" variant="outline" className="min-h-11" onClick={() => onPreview(result.id)} aria-label={`Preview ${visualizationKindLabel(result.kind)}`}>Preview</Button> : null}
                 {result.status === "completed" && result.kind === "course" && result.draft?.document.kind === "course" && !example ? (
@@ -81,12 +77,10 @@ export function GenerationResults({
                   <Button type="button" variant="outline" className="min-h-11" onClick={() => onEditReport(result.id)}>Edit Report</Button>
                 ) : null}
                 {retryable ? <Button type="button" className="min-h-11" disabled={busy} onClick={() => onRetry(result.id)}>Retry {visualizationKindLabel(result.kind)}</Button> : null}
-                {workspaceSlug && result.savedDeckId ? (
-                  <Button nativeButton={false} render={<Link href={`/app/workspaces/${workspaceSlug}/decks/${result.savedDeckId}`} />} variant="secondary" className="min-h-11">Open saved Slides</Button>
-                ) : workspaceSlug && result.saveStatus === "uncertain" ? (
-                  <Button nativeButton={false} render={<Link href={`/app/workspaces/${workspaceSlug}`} />} variant="outline" className="min-h-11">Check workspace</Button>
-                ) : null}
               </div>
+              {result.status === "completed" && result.kind === "slides" && result.draft?.deckSource && !example ? (
+                <SlideTextEditor key={result.id} id={result.id} draft={result.draft} busy={busy} onApply={onApplySlides} />
+              ) : null}
             </li>
           )
         })}

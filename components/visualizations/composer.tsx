@@ -12,7 +12,6 @@ import {
   XIcon,
 } from "lucide-react"
 
-import { createDeckFromGeneratedSourceAction } from "@/app/actions/decks"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { visualizationOptions } from "@/components/visualizations/options"
@@ -48,12 +47,8 @@ import { cn } from "@/lib/utils"
 const DEFAULT_PROMPT = "Create a polished visual document from this source."
 const EXTRACTION_TIMEOUT_MS = 15_000
 const GENERATION_TIMEOUT_MS = 120_000
-const SAVE_TIMEOUT_MS = 30_000
 
-type ComposerProps = { introduction?: ReactNode } & (
-  | { mode: "guest" }
-  | { mode: "workspace"; workspaceId: string; workspaceSlug: string }
-)
+type ComposerProps = { introduction?: ReactNode }
 
 type StyleDecision = "accepted" | "shuffled" | "skipped" | null
 
@@ -130,7 +125,7 @@ export function Composer(props: ComposerProps) {
   const textInputRef = useRef<HTMLInputElement>(null)
   const composingRef = useRef(false)
   const textInputId = useId()
-  const hydratedRef = useRef(props.mode !== "guest")
+  const hydratedRef = useRef(false)
   const mountedRef = useRef(true)
   const generationBusyRef = useRef(false)
   const requestRef = useRef<AbortController | null>(null)
@@ -138,7 +133,6 @@ export function Composer(props: ComposerProps) {
   const importEpochRef = useRef(0)
   const pendingImportsRef = useRef(0)
   const batchRef = useRef<GenerationBatch | null>(null)
-  const savingRef = useRef(new Set<string>())
   const courseEditorRef = useRef<CourseEditContext | null>(null)
   const reportEditorRef = useRef<ReportEditContext | null>(null)
 
@@ -184,10 +178,6 @@ export function Composer(props: ComposerProps) {
   }, [])
 
   useEffect(() => {
-    if (props.mode !== "guest") {
-      return
-    }
-
     let cancelled = false
     queueMicrotask(() => {
       if (cancelled) {
@@ -217,10 +207,10 @@ export function Composer(props: ComposerProps) {
     return () => {
       cancelled = true
     }
-  }, [props.mode])
+  }, [])
 
   useEffect(() => {
-    if (props.mode !== "guest" || !hydratedRef.current || recoveryRequired) {
+    if (!hydratedRef.current || recoveryRequired) {
       return
     }
 
@@ -237,7 +227,7 @@ export function Composer(props: ComposerProps) {
     let cancelled = false
     queueMicrotask(() => { if (!cancelled) setStorageNotice(notice) })
     return () => { cancelled = true }
-  }, [compatibilityDraft, files, props.mode, rawText, selectedKinds, textEntries, pendingText, batch, recoveryRequired])
+  }, [compatibilityDraft, files, rawText, selectedKinds, textEntries, pendingText, batch, recoveryRequired])
 
   function replaceBatch(next: GenerationBatch | null) {
     batchRef.current = next
@@ -508,39 +498,6 @@ export function Composer(props: ComposerProps) {
     }
   }
 
-  async function saveWorkspaceSlides(batchId: string, resultId: string, input: GenerationInput, generated: GeneratedDraft) {
-    if (props.mode !== "workspace" || savingRef.current.has(resultId)) return
-    const current = batchRef.current?.results.find((result) => result.id === resultId)
-    if (!current || current.savedDeckId || current.saveStatus === "saved" || current.saveStatus === "uncertain") return
-    if (!generated.deckSource) {
-      patchResult(batchId, resultId, { saveStatus: "failed", error: "The Slides draft is available, but its editable source could not be saved." })
-      return
-    }
-    savingRef.current.add(resultId)
-    patchResult(batchId, resultId, { saveStatus: "saving" })
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const save = createDeckFromGeneratedSourceAction({ workspaceId: props.workspaceId, generationInput: input, source: generated.deckSource })
-    let acknowledged = false
-    const recordSaved = (ack: { deckId: string }) => {
-      if (typeof ack?.deckId !== "string" || !ack.deckId.trim()) return false
-      if (acknowledged) return true
-      acknowledged = true
-      patchResult(batchId, resultId, { saveStatus: "saved", savedDeckId: ack.deckId, error: null })
-      return true
-    }
-    // A late acknowledgement can still supply the known ID. Never repeat an unacknowledged create.
-    void save.then(recordSaved).catch(() => {})
-    try {
-      const ack = await Promise.race([save, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Save acknowledgement timed out")), SAVE_TIMEOUT_MS) })])
-      if (!recordSaved(ack)) patchResult(batchId, resultId, { saveStatus: "uncertain", error: "The workspace did not confirm a saved Slides ID. Your draft remains available here." })
-    } catch {
-      patchResult(batchId, resultId, { saveStatus: "uncertain", error: "The save response could not be confirmed. Check the workspace before creating another copy." })
-    } finally {
-      clearTimeout(timer)
-      savingRef.current.delete(resultId)
-    }
-  }
-
   async function runGeneration(batchId: string, resultIds: string[]) {
     try {
       for (const resultId of resultIds) {
@@ -574,7 +531,6 @@ export function Composer(props: ComposerProps) {
           clearTimeout(timer)
           if (requestRef.current === controller) requestRef.current = null
           patchResult(batchId, resultId, { status: "completed", draft: generated, error: null })
-          if (props.mode === "workspace" && result.kind === "slides") await saveWorkspaceSlides(batchId, resultId, current.input, generated)
         } catch {
           patchResult(batchId, resultId, { status: controller.signal.aborted ? "interrupted" : "failed", error: timedOut ? "The generation response timed out. Retry this format when ready." : message })
         } finally {
@@ -642,9 +598,7 @@ export function Composer(props: ComposerProps) {
     setRecoveryRequired(false)
     setStorageNotice(null)
     setError(null)
-    if (props.mode === "guest") {
-      clearGuestDraft()
-    }
+    clearGuestDraft()
   }
 
   const extractionPending = style.status === "loading"
@@ -661,9 +615,7 @@ export function Composer(props: ComposerProps) {
 
   const previewResult = batch?.results.find((result) => result.id === previewResultId)
   const previewDraft = previewResult?.draft ?? (previewOpen ? draft : null)
-  const retentionNote = previewResult?.savedDeckId ? "Saved to this workspace." : props.mode === "workspace"
-    ? "This draft remains in this tab until workspace saving is confirmed."
-    : "This draft is held in this browser when storage is available; account creation does not save it automatically."
+  const retentionNote = "This draft is stored in this browser when space is available. Clearing site data removes it."
   const previewNote = `${retentionNote}${storageNotice ? ` ${storageNotice}` : ""}`
 
   return (
@@ -898,11 +850,17 @@ export function Composer(props: ComposerProps) {
       ) : storageNotice ? <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">{storageNotice}</p> : null}
 
       {batch ? (
-        <GenerationResults batch={batch} busy={generating} workspaceSlug={props.mode === "workspace" ? props.workspaceSlug : undefined}
+        <GenerationResults batch={batch} busy={generating} onApplySlides={(id, expected, updated) => {
+          const current = batchRef.current
+          if (!current || current.id !== batch.id || current.results.find((result) => result.id === id)?.draft !== expected) {
+            throw new Error("The draft changed. Reopen the current Slides draft before applying edits.")
+          }
+          replaceBatch(updateGenerationResult(current, id, { draft: updated }))
+        }}
           onPreview={(id) => { setPreviewResultId(id); setPreviewOpen(false) }} onEditCourse={editCourse} onEditReport={editReport} onRetry={retryResult} onStartOver={startOver} />
       ) : null}
 
-      {props.mode === "guest" && draft && !batch ? (
+      {draft && !batch ? (
         <section className="grid gap-3 rounded-xl bg-[#111513] p-5 text-white">
           <p className="text-xs uppercase tracking-[0.18em] text-white/50">
             {isExampleDraft(draft) ? "Previous example · not AI generated" : "Previous draft"} · {visualizationOptions.find((option) => option.kind === draft.kind)?.label}
@@ -934,25 +892,20 @@ export function Composer(props: ComposerProps) {
           key={previewResult?.id ?? `legacy:${previewDraft.generatedAt}`}
           draft={previewDraft}
           note={`${isExampleDraft(previewDraft) ? "Previous example, not an AI-generated draft. " : ""}${previewNote}`}
-          showSignupCta={props.mode === "guest"}
           onClose={() => { setPreviewOpen(false); setPreviewResultId(null) }}
         />
       ) : null}
 
       {courseEditing ? (
         <CourseEditor key={courseEditing.id} document={courseEditing.document}
-          persistenceNote={props.mode === "workspace"
-            ? "Apply updates this draft in this tab. Course workspace saving and publication are not available yet."
-            : "Apply updates this browser draft for its existing four-hour retention when storage is available. Check any browser-storage notice after applying."}
+          persistenceNote="Apply updates this browser draft. Check any storage notice before closing the tab."
           onApply={(document) => applyCourseChanges(courseEditing, document)}
           onCancel={() => closeCourseEditor(courseEditing)} />
       ) : null}
 
       {reportEditing ? (
         <ReportEditor key={reportEditing.id} document={reportEditing.document}
-          persistenceNote={props.mode === "workspace"
-            ? "Apply updates this draft in this tab. Report workspace saving and publication are not available yet."
-            : "Apply updates this browser draft for its existing four-hour retention when storage is available. Check any browser-storage notice after applying."}
+          persistenceNote="Apply updates this browser draft. Check any storage notice before closing the tab."
           onApply={(document) => applyReportChanges(reportEditing, document)}
           onCancel={() => closeReportEditor(reportEditing)} />
       ) : null}

@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { ArrowLeftIcon, Loader2Icon } from "lucide-react"
 
@@ -20,12 +19,10 @@ function isolatedPreviewHtml(html: string) {
 export function VisualizationPreview({
   draft,
   note,
-  showSignupCta,
   onClose,
 }: {
   draft: GeneratedDraft
   note?: string
-  showSignupCta?: boolean
   onClose: () => void
 }) {
   // Parents remount this component per draft (key), so initial state is enough.
@@ -95,10 +92,15 @@ export function VisualizationPreview({
           </div>
         </div>
 
-        {showSignupCta ? (
-          <Button nativeButton={false} render={<Link href="/auth?mode=signup&returnTo=/app" />} size="sm">
-            Account options
-          </Button>
+        {draft.kind === "slides" && isolatedHtml ? (
+          <Button size="sm" onClick={() => {
+            const url = URL.createObjectURL(new Blob([isolatedHtml], { type: "text/html;charset=utf-8" }))
+            const link = document.createElement("a")
+            link.href = url
+            link.download = "slides.html"
+            link.click()
+            window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+          }}>Download Slides HTML</Button>
         ) : null}
 
         {draft.document.kind === "report" ? <ReportDownload document={draft.document} /> : null}

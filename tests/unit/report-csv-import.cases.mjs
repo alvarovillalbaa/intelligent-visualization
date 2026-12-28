@@ -334,11 +334,11 @@ export function registerReportCsvImportChecks(test) {
     assert.deepEqual(plain(target(second).draft.document.report.dataSources.slice(0, -1)), plain(prior.document.report.dataSources));
     assert.equal(target(second).draft.document.report.dataSources.at(-1).contentHash, secondReview.contentHash);
   });
-  test('guest storage round-trips imported literals, snapshots, siblings and four-hour retention', async () => storage(async ({ values }) => {
+  test('guest storage round-trips imported literals, snapshots, siblings and persistent browser storage', async () => storage(async ({ values }) => {
     const initial = batch(), applied = apply(initial, appendImportedReportTable(target(initial).draft.document, await review('A,B\n"=1+1","x,y"')).document);
     assert.equal(storeGuestDraft(guestSnapshot(applied)).stored, true);
     const raw = JSON.parse(values.get('iv:guest-draft:v2')), restored = loadGuestDraft();
-    assert.equal(raw.expiresAt - raw.savedAt, 4 * 60 * 60 * 1000);
+    assert.equal(raw.expiresAt, null);
     assert.deepEqual(plain(target(restored.batch).draft.document), plain(target(applied).draft.document));
     assert.deepEqual(plain(restored.batch.input), plain(initial.input));
     assert.deepEqual(plain(restored.batch.results.map((entry) => entry.kind)), ['slides', 'course', 'report']);
