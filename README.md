@@ -47,3 +47,5 @@ boundary. Both failures remain preserved; no single four-pass run is claimed.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+[References](REFERENCES.md) · [Sources](SOURCES.md) · [Evidence limits](GAPS.md)
