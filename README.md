@@ -4,6 +4,28 @@
 > **Project family:** [Web & Creative Apps](https://github.com/alvarovillalbaa#web-and-creative-apps) · **Area:** Visual documents
 <!-- project-family:end -->
 
+**One dataset, three ways to explain it.** Turn the same figures into a report, a slide or a practice question.
+
+[Interactive example](docs/launch/index.html) · [Watch 30 seconds](docs/launch/demo.mp4) · [Five workflows](docs/launch/use-cases.md) · [Implementation notes](docs/browser-edition.md) · [Contribute](CONTRIBUTING.md) · [License](LICENSE)
+
+[![Intelligent Visualization offline example showing quarterly revenue](docs/launch/preview.png)](docs/launch/demo.mp4)
+
+### Try the example
+
+Download [index.html](docs/launch/index.html) with **Download raw file** and open it locally. Select **Quarterly revenue**, then set **Format** to **Slide**. A slide leads with the change between the first and last quarter. Save the example as JSON to inspect the inputs and result. The film shows this standalone example. No login, installation or API key is required.
+
+This browser exercise uses a short illustration. The full editor can send requests to server-side providers.
+
+### Get started
+
+From a clean source checkout with Node.js and npm, install the locked dependencies and start the browser edition at http://localhost:3000. Provider-backed generation has separate requirements.
+
+```sh
+npm ci && npm run dev
+```
+
+## Project reference
+
 Intelligent Visualization is a Next.js + TypeScript application for creating interactive visual documents.
 
 The platform supports exactly three primary visualization types:
